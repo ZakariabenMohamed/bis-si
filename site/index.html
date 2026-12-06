@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restaurants - Intégration SI</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --fg:#1d2433; --muted:#667085; --accent:#2457d6; --line:#e4e7ec; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12151c; --card:#1b1f2a; --fg:#e8ebf2; --muted:#98a2b3; --accent:#7aa2ff; --line:#2b3140; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:28px 20px 8px; max-width:960px; margin:auto; }
+  h1 { margin:0 0 4px; font-size:1.5rem; }
+  p.sub { margin:0; color:var(--muted); }
+  main { max-width:960px; margin:auto; padding:16px 20px 40px; }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+  input, select { padding:9px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); font-size:1rem; }
+  input { flex:1 1 220px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; min-width:560px; }
+  th, td { text-align:left; padding:10px 14px; border-bottom:1px solid var(--line); }
+  th { font-size:.8rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  tr:last-child td { border-bottom:0; }
+  .count { color:var(--muted); margin:10px 2px; font-size:.9rem; }
+  .err { padding:16px; color:#b42318; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Collection <em>restaurants</em></h1>
+  <p class="sub">Données exportées depuis MongoDB, servies par Nginx (réseau bis_network)</p>
+</header>
+<main>
+  <div class="bar">
+    <input id="q" type="search" placeholder="Rechercher un nom, une cuisine, une rue…">
+    <select id="borough"><option value="">Tous les quartiers</option></select>
+  </div>
+  <div class="count" id="count"></div>
+  <div class="card scroll">
+    <table>
+      <thead><tr><th>Nom</th><th>Quartier</th><th>Cuisine</th><th>Rue</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="err" id="err" hidden></div>
+  </div>
+</main>
+<script>
+(function () {
+  var data = [];
+  var q = document.getElementById('q'), sel = document.getElementById('borough');
+  var rows = document.getElementById('rows'), count = document.getElementById('count'), err = document.getElementById('err');
+
+  function cell(text) { var td = document.createElement('td'); td.textContent = text || ''; return td; }
+
+  function render() {
+    var term = q.value.trim().toLowerCase(), b = sel.value;
+    var list = data.filter(function (r) {
+      if (b && r.borough !== b) return false;
+      if (!term) return true;
+      return [r.name, r.cuisine, r.borough, r.address && r.address.street].join(' ').toLowerCase().indexOf(term) !== -1;
+    });
+    rows.textContent = '';
+    list.forEach(function (r) {
+      var tr = document.createElement('tr');
+      tr.appendChild(cell(r.name)); tr.appendChild(cell(r.borough));
+      tr.appendChild(cell(r.cuisine)); tr.appendChild(cell(r.address && r.address.street));
+      rows.appendChild(tr);
+    });
+    count.textContent = list.length + ' restaurant(s) affiché(s) sur ' + data.length;
+  }
+
+  fetch('data/restaurants.json')
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (json) {
+      data = json;
+      Array.from(new Set(data.map(function (r) { return r.borough; }))).sort().forEach(function (b) {
+        var o = document.createElement('option'); o.value = b; o.textContent = b; sel.appendChild(o);
+      });
+      render();
+    })
+    .catch(function (e) { err.hidden = false; err.textContent = 'Impossible de charger les données : ' + e.message; });
+
+  q.addEventListener('input', render);
+  sel.addEventListener('change', render);
+})();
+</script>
+</body>
+</html>
